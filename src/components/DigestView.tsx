@@ -1,33 +1,77 @@
+import { useState } from 'react';
+import { lengths, verdicts } from '../lib/walk';
+import type { Length } from '../lib/playlist';
 import type { Digest } from '../types';
 import { digestSpeechText } from '../lib/playlist';
 import ListenPlayer from './ListenPlayer';
 import TimeChip from './TimeChip';
 
 export default function DigestView({
+  guid,
   digest,
   sourceLabel,
   onComplete,
   onSeek,
 }: {
+  guid: string;
   digest: Digest;
   onComplete?: (() => void) | undefined;
   sourceLabel?: string;
   /** Plays the episode from a time; set when the episode audio is available. */
   onSeek?: ((seconds: number) => void) | undefined;
 }) {
+  const [length, setLength] = useState<Length>('brief');
+  const ed = digest.editorial;
+  const best = ed?.claims[0];
   const timedOutline = digest.outline?.some((s) => s.start !== undefined) ?? false;
 
   return (
     <>
+      {ed && (
+        <section className="panel story">
+          <div className="digest-h">
+            {verdicts[ed.verdict]}{' '}
+            {best?.start !== undefined && <TimeChip seconds={best.start} onSeek={onSeek} />}
+          </div>
+          <h2>{ed.highlight}</h2>
+          <p>{ed.reason}</p>
+          <small className="muted">{digest.model}</small>
+        </section>
+      )}
       <section className="panel">
         <div className="digest-h">TLDR</div>
         <p className="tldr">{digest.tldr}</p>
       </section>
 
       <section className="panel">
-        <ListenPlayer text={digestSpeechText(digest)} onComplete={onComplete} />
+        {ed && (
+          <div className="choices">
+            {(Object.keys(lengths) as Length[]).map((l) => (
+              <button key={l} aria-pressed={length === l} onClick={() => setLength(l)}>
+                {lengths[l]}
+              </button>
+            ))}
+          </div>
+        )}
+        <ListenPlayer
+          storageKey={guid + ':' + length}
+          text={digestSpeechText({ ...digest, length })}
+          onComplete={onComplete}
+        />
       </section>
 
+      {ed && ed.claims.length > 0 && (
+        <section className="panel">
+          <div className="digest-h">Claims & evidence</div>
+          {ed.claims.map((c, i) => (
+            <details key={i}>
+              <summary>{c.claim}</summary>
+              <blockquote>{c.evidence}</blockquote>
+              {c.start !== undefined && <TimeChip seconds={c.start} onSeek={onSeek} />}
+            </details>
+          ))}
+        </section>
+      )}
       {digest.bullets.length > 0 && (
         <section className="panel">
           <div className="digest-h">Key points</div>

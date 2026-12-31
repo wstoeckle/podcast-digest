@@ -1,3 +1,6 @@
+import Morning from '../components/Morning';
+import { readDigests } from '../lib/listening';
+import { useCallback } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SearchResultShow } from '../types';
@@ -14,6 +17,8 @@ import KeyNotice from '../components/KeyNotice';
 type Mode = 'search' | 'paste';
 
 export default function Home() {
+  const [digests, setDigests] = useState(readDigests);
+  const refresh = useCallback(() => setDigests(readDigests()), []);
   const nav = useNavigate();
   const [mode, setMode] = useState<Mode>('search');
   const [q, setQ] = useState('');
@@ -104,6 +109,7 @@ export default function Home() {
 
   return (
     <>
+      <Morning items={digests} />
       <section className="hero">
         <h1>Get the gist of any episode.</h1>
         <p>
@@ -184,7 +190,7 @@ export default function Home() {
         </section>
       )}
 
-      <OvernightPanel following={following} />
+      <OvernightPanel following={following} onImport={refresh} />
 
       <section>
         <h2 className="section-title">Shows you follow</h2>

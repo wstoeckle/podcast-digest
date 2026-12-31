@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   clearPlaylist,
   digestSpeechText,
   estimateListenSec,
   movePlaylistItem,
   readPlaylist,
+  readWalk,
+  resumeIndex,
+  setCurrentItem,
   removeFromPlaylist,
   type PlaylistItem,
 } from '../lib/playlist';
 import { formatDuration } from '../lib/format';
 import { markHeard } from '../lib/listening';
 import {
+  bookmark,
   RATES,
   SentenceSpeaker,
   isTtsSupported,
@@ -27,9 +31,11 @@ import {
 
 export default function Playlist() {
   const nav = useNavigate();
+  const location = useLocation();
+  const isWalk = location.pathname === '/walk';
   const supported = isTtsSupported();
-  const [items, setItems] = useState<PlaylistItem[]>(() => readPlaylist());
-  const [current, setCurrent] = useState(-1); // index into items; -1 = nothing active
+  const [items, setItems] = useState<PlaylistItem[]>(() => (isWalk ? readWalk() : readPlaylist()));
+  const [current, setCurrent] = useState(() => resumeIndex(items, isWalk)); // index into items; -1 = nothing active
   const [state, setState] = useState<SpeakerState>('idle');
   const [sentence, setSentence] = useState('');
   const [rate, setRate] = useState(() => readRate());
@@ -52,7 +58,7 @@ export default function Playlist() {
     [items, rate],
   );
 
-  function playAt(index: number, r = rate) {
+  function playAt(index: number, r = rate, from = 0) {
     const sp = speakerRef.current;
     const item = items[index];
     if (!sp || !item) {
@@ -60,25 +66,48 @@ export default function Playlist() {
       return;
     }
     const sentences = splitSentences(digestSpeechText(item));
-    sp.onIndex = (i) => setSentence(sentences[i] ?? '');
+    setCurrentItem(item, isWalk);
+    sp.onIndex = (i) => {
+      bookmark(positionKey(item), i);
+      setSentence(sentences[i] ?? '');
+    };
     sp.load(sentences);
     setCurrent(index);
-    sp.start({ rate: r });
+    sp.start({ rate: r }, from);
   }
 
   advanceRef.current = () => {
     const completed = items[current];
-    if (completed) markHeard(completed);
+    if (completed) {
+      markHeard(completed);
+      bookmark(positionKey(completed), -1);
+      setCurrentItem(undefined, isWalk);
+    }
     if (current >= 0 && current + 1 < items.length) playAt(current + 1);
     else setCurrent(-1);
   };
 
+  function positionKey(item: PlaylistItem) {
+    return (isWalk ? 'walk' : 'queue') + ':' + item.guid + ':' + (item.length ?? 'brief');
+  }
+  function resumeSaved() {
+    const item = items[current];
+    playAt(current >= 0 ? current : 0, rate, item ? bookmark(positionKey(item)) : 0);
+  }
+  const playRef = useRef(resumeSaved);
+  playRef.current = resumeSaved;
+  useEffect(() => {
+    if (location.state?.start && supported) {
+      const timer = setTimeout(() => playRef.current(), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [location.state, supported]);
   function toggle() {
     const sp = speakerRef.current;
     if (!sp) return;
     if (state === 'playing') sp.pause();
     else if (state === 'paused') sp.resume();
-    else playAt(current >= 0 ? current : 0);
+    else resumeSaved();
   }
 
   function skip(dir: -1 | 1) {
@@ -89,7 +118,8 @@ export default function Playlist() {
   function onRate(r: number) {
     setRate(r);
     saveRate(r);
-    if (state !== 'idle' && current >= 0) playAt(current, r); // restart current item at the new speed
+    if (state === 'paused') speakerRef.current?.stop();
+    if (state === 'playing' && current >= 0) playAt(current, r, speakerRef.current?.position ?? 0);
   }
 
   function remove(guid: string) {
@@ -125,7 +155,8 @@ export default function Playlist() {
       </Link>
 
       <div className="ep-head">
-        <h1>Listen queue</h1>
+        <h1>{isWalk ? 'Your walk' : 'Listen queue'}</h1>
+        {current >= 0 && state === 'idle' && <p>Resume from {items[current]?.episodeTitle}</p>}
         {items.length > 0 && (
           <p className="muted" style={{ margin: '0.2rem 0 0' }}>
             {items.length} digest{items.length === 1 ? '' : 's'} · about{' '}
@@ -222,41 +253,47 @@ export default function Playlist() {
                   <span className="title">{item.episodeTitle}</span>
                   <span className="meta">
                     <span>{item.showTitle}</span>
-                    <span>· ≈{formatDuration(estimateListenSec(digestSpeechText(item), rate))}</span>
+                    <span>
+                      · ≈{formatDuration(estimateListenSec(digestSpeechText(item), rate))}
+                    </span>
                   </span>
                 </button>
-                <div className="queue-actions">
-                  <button
-                    className="icon-btn"
-                    onClick={() => move(item.guid, -1)}
-                    disabled={i === 0}
-                    aria-label="Move up"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    className="icon-btn"
-                    onClick={() => move(item.guid, 1)}
-                    disabled={i === items.length - 1}
-                    aria-label="Move down"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    className="icon-btn"
-                    onClick={() => remove(item.guid)}
-                    aria-label="Remove from queue"
-                  >
-                    ✕
-                  </button>
-                </div>
+                {!isWalk && (
+                  <div className="queue-actions">
+                    <button
+                      className="icon-btn"
+                      onClick={() => move(item.guid, -1)}
+                      disabled={i === 0}
+                      aria-label="Move up"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      className="icon-btn"
+                      onClick={() => move(item.guid, 1)}
+                      disabled={i === items.length - 1}
+                      aria-label="Move down"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      className="icon-btn"
+                      onClick={() => remove(item.guid)}
+                      aria-label="Remove from queue"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
-          <button className="btn subtle" style={{ marginTop: '0.9rem' }} onClick={clearAll}>
-            Clear queue
-          </button>
+          {!isWalk && (
+            <button className="btn subtle" style={{ marginTop: '0.9rem' }} onClick={clearAll}>
+              Clear queue
+            </button>
+          )}
         </>
       )}
     </>

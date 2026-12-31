@@ -254,3 +254,13 @@ function redisStore(kv: Redis): OvernightStore {
     lrange: (key, start, end) => kv.lrange(key, start, end),
   };
 }
+
+// Called from the publishing cron as well as the owner UI. No discovery or
+// new transcription here. Collect the pending batch without needing an app visit.
+export async function readyItems(kv: Redis, collect = false) {
+  const store = redisStore(kv);
+  if (collect) await runOvernight(deps(store), config(), 'collect');
+  const s = await status(store);
+  const picked = new Set(s.shows.map((show) => show.feedUrl));
+  return s.items.filter((row) => picked.has(row.feedUrl));
+}

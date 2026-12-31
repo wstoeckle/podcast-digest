@@ -9,16 +9,16 @@ import {
 } from '../api/_lib/claudeConfig';
 
 describe('resolveModel', () => {
-  it('defaults to Claude Opus 5.5 and honors an override', () => {
-    expect(DEFAULT_MODEL).toBe('claude-opus-5-5');
-    expect(resolveModel(undefined)).toBe('claude-opus-5-5');
-    expect(resolveModel('  ')).toBe('claude-opus-5-5');
+  it('defaults to Claude Opus 5.6 and honors an override', () => {
+    expect(DEFAULT_MODEL).toBe('claude-opus-5-6');
+    expect(resolveModel(undefined)).toBe('claude-opus-5-6');
+    expect(resolveModel('  ')).toBe('claude-opus-5-6');
     expect(resolveModel(' claude-haiku-5-5 ')).toBe('claude-haiku-5-5');
   });
 
-  it('defaults overnight digests to Claude Haiku 5.5', () => {
-    expect(DEFAULT_OVERNIGHT_MODEL).toBe('claude-haiku-5-5');
-    expect(resolveModel(undefined, DEFAULT_OVERNIGHT_MODEL)).toBe('claude-haiku-5-5');
+  it('defaults overnight digests to Claude Opus 5.6', () => {
+    expect(DEFAULT_OVERNIGHT_MODEL).toBe('claude-opus-5-6');
+    expect(resolveModel(undefined, DEFAULT_OVERNIGHT_MODEL)).toBe('claude-opus-5-6');
   });
 });
 
@@ -34,7 +34,7 @@ describe('resolveEffort', () => {
 describe('acceptsEffort', () => {
   it('is true for current models and false for ones that reject the parameter', () => {
     for (const m of [
-      'claude-opus-5-5',
+      'claude-opus-5-6',
       'claude-sonnet-5-5',
       'claude-haiku-5-5',
       'claude-opus-4-8',
@@ -49,7 +49,7 @@ describe('acceptsEffort', () => {
 
 describe('acceptsFallbacks', () => {
   it('is on for models with server-side refusal fallbacks only', () => {
-    for (const m of ['claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-2']) {
+    for (const m of ['claude-opus-5-6', 'claude-opus-5', 'claude-sonnet-5-5', 'claude-fable-5-2']) {
       expect(acceptsFallbacks(m)).toBe(true);
     }
     // Haiku 5.5 has no server-side fallback; older models don't take the parameter.

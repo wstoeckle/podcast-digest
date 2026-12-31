@@ -15,7 +15,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         // Never precache or cache API responses — digests/transcripts are dynamic.
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/private\//, /^\/api\//],
         runtimeCaching: [
           {
             urlPattern: /\/api\//,
