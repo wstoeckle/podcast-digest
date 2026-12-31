@@ -4,6 +4,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/private/:token/:file",
+      "destination": "/api/podcast?token=:token&file=:file"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
@@ -41,6 +45,14 @@
     {
       "path": "/api/overnight",
       "schedule": "0 9 * * *"
+    },
+    {
+      "path": "/api/briefing",
+      "schedule": "15 11 * * *"
+    },
+    {
+      "path": "/api/briefing?retry=1",
+      "schedule": "15 14 * * *"
     }
   ]
 }

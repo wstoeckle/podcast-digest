@@ -107,7 +107,24 @@ export interface Quote {
   start?: number;
 }
 
+export type Verdict = 'full' | 'jump' | 'digest' | 'skip';
+export interface Claim {
+  claim: string;
+  evidence: string;
+  start?: number;
+}
+export interface Editorial {
+  verdict: Verdict;
+  reason: string;
+  highlight: string;
+  claims: Claim[];
+  glance: string;
+  brief: string;
+  deep: string;
+}
 export interface Digest {
+  editorial?: Editorial;
+  model?: string;
   tldr: string;
   bullets: string[];
   topics: string[];
@@ -140,6 +157,7 @@ export type AskEvent =
 
 /** A digest made overnight for a new episode of a followed show. */
 export interface OvernightItem {
+  digest?: Digest;
   guid: string;
   feedUrl: string;
   showTitle: string;
@@ -174,4 +192,37 @@ export interface OvernightStatus {
   /** epoch ms of the last nightly run. */
   lastRunAt?: number;
   items: OvernightItem[];
+}
+
+export interface ResearchSource {
+  title: string;
+  show: string;
+  summary: string;
+  claims: Claim[];
+  date?: string;
+}
+export interface Finding {
+  kind: 'change' | 'disagreement' | 'answer' | 'idea';
+  text: string;
+  sources: number[];
+}
+export interface Briefing {
+  title: string;
+  script: string;
+  findings: Finding[];
+  sources: ResearchSource[];
+  model: string;
+}
+export interface Edition extends Briefing {
+  day: string;
+  created: number;
+  bytes: number;
+  covered: string[];
+}
+export interface FeedSettings {
+  url: string | null;
+  focus: string;
+  questions: string;
+  editions: Edition[];
+  message?: string;
 }

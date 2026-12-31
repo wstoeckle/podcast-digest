@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  bookmark,
   RATES,
   SentenceSpeaker,
   isTtsSupported,
@@ -9,7 +10,15 @@ import {
   type SpeakerState,
 } from '../lib/tts';
 
-export default function ListenPlayer({ text, onComplete }: { text: string; onComplete?: (() => void) | undefined }) {
+export default function ListenPlayer({
+  text,
+  onComplete,
+  storageKey,
+}: {
+  text: string;
+  storageKey?: string;
+  onComplete?: (() => void) | undefined;
+}) {
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
   const supported = isTtsSupported();
@@ -26,17 +35,24 @@ export default function ListenPlayer({ text, onComplete }: { text: string; onCom
     if (!supported) return;
     const sp = new SentenceSpeaker();
     sp.onState = setState;
-    sp.onIndex = setIndex;
-    sp.onComplete = () => completeRef.current?.();
+    sp.onIndex = (i) => {
+      setIndex(i);
+      if (storageKey) bookmark(storageKey, i);
+    };
+    sp.onComplete = () => {
+      setIndex(0);
+      if (storageKey) bookmark(storageKey, -1);
+      completeRef.current?.();
+    };
     speakerRef.current = sp;
     return () => sp.stop();
-  }, [supported]);
+  }, [supported, storageKey]);
 
   // Keep loaded sentences in sync.
   useEffect(() => {
     speakerRef.current?.load(sentences);
-    setIndex(0);
-  }, [sentences]);
+    setIndex(storageKey ? bookmark(storageKey) : 0);
+  }, [sentences, storageKey]);
 
   // Voices load asynchronously in some browsers.
   useEffect(() => {
@@ -79,11 +95,14 @@ export default function ListenPlayer({ text, onComplete }: { text: string; onCom
     setRate(r);
     saveRate(r);
     // Rate only applies to new utterances; if playing, restart from current spot.
-    if (state !== 'idle') speakerRef.current?.start({ rate: r, ...(voiceURI ? { voiceURI } : {}) }, index);
+    if (state === 'paused') speakerRef.current?.stop();
+    if (state === 'playing')
+      speakerRef.current?.start({ rate: r, ...(voiceURI ? { voiceURI } : {}) }, index);
   }
 
   return (
     <div>
+      {state === 'idle' && index > 0 && <p>Resume at sentence {index + 1}</p>}
       <div className="player">
         <button
           className="play"

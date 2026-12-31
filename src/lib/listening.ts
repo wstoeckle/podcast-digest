@@ -3,6 +3,9 @@ import { digestSpeechText, estimateListenSec, readPlaylist, type PlaylistItem } 
 export interface SavedDigest extends PlaylistItem {
   topics: string[];
   heardAt?: number;
+  overnight?: boolean;
+  publishedAt?: string;
+  feedback?: 1 | -1;
 }
 export interface ListeningCandidate {
   guid: string;
@@ -64,13 +67,14 @@ function save(items: SavedDigest[]) {
     /* storage full / disabled */
   }
 }
-export function rememberDigest(item: Omit<SavedDigest, 'addedAt' | 'heardAt'>) {
+export function rememberDigest(item: Omit<SavedDigest, 'addedAt' | 'heardAt'>, when = Date.now()) {
   const items = readDigests();
   const old = items.find((d) => d.guid === item.guid);
   save([
     {
+      ...old,
       ...item,
-      addedAt: old?.addedAt ?? Date.now(),
+      addedAt: old?.addedAt ?? when,
       ...(old?.heardAt ? { heardAt: old.heardAt } : {}),
     },
     ...items.filter((d) => d.guid !== item.guid),
@@ -80,9 +84,18 @@ export function markHeard(item: PlaylistItem) {
   const items = readDigests();
   const old = items.find((d) => d.guid === item.guid);
   save([
-    { ...item, topics: old?.topics ?? [], heardAt: Date.now() },
+    {
+      ...old,
+      ...item,
+      topics: old?.topics ?? [],
+      heardAt: Date.now(),
+      addedAt: old?.addedAt ?? item.addedAt,
+    },
     ...items.filter((d) => d.guid !== item.guid),
   ]);
+}
+export function feedback(guid: string, value: 1 | -1 | undefined) {
+  save(readDigests().map((d) => (d.guid === guid ? { ...d, feedback: value } : d)));
 }
 export function clearListeningHistory() {
   save(readDigests().map(({ heardAt: _heard, ...item }) => item));
@@ -125,6 +138,8 @@ export function chooseQueue(
       const r = byId.get(d.guid);
       return (
         !d.heardAt &&
+        d.feedback !== -1 &&
+        d.editorial?.verdict !== 'skip' &&
         r &&
         Number.isFinite(r.relevance) &&
         r.relevance >= 1.5 &&

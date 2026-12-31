@@ -26,7 +26,7 @@ function stubFetch(reply: () => Response) {
   );
 }
 
-function message(content: unknown[], stop_reason = 'end_turn', model = 'claude-opus-5-5') {
+function message(content: unknown[], stop_reason = 'end_turn', model = 'claude-opus-5-6') {
   return new Response(
     JSON.stringify({
       id: 'msg_1',
@@ -53,7 +53,7 @@ function sse(text: string, stop_reason = 'end_turn', citations: unknown[] = []) 
           id: 'msg_2',
           type: 'message',
           role: 'assistant',
-          model: 'claude-opus-5-5',
+          model: 'claude-opus-5-6',
           content: [],
           stop_reason: null,
           stop_sequence: null,
@@ -120,7 +120,7 @@ describe('generateDigest', () => {
     ],
   };
 
-  it('asks Opus 5.5 for schema-shaped output at medium effort with refusal fallbacks on', async () => {
+  it('asks Opus 5.6 for schema-shaped output at medium effort with refusal fallbacks on', async () => {
     stubFetch(() => message([{ type: 'text', text: JSON.stringify(reply) }]));
     const { generateDigest } = await load();
     await generateDigest(TRANSCRIPT, { episodeTitle: 'Ep' }, 'sk-test');
@@ -129,7 +129,7 @@ describe('generateDigest', () => {
     expect(call?.url).toContain('/v1/messages');
     expect(call?.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
     expect(call?.body).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       fallbacks: 'default',
       max_tokens: 16000,
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
@@ -305,7 +305,7 @@ describe('createDigestBatch', () => {
     );
   }
 
-  it('digests overnight on Claude Haiku 5.5, with the schema and no fallbacks', async () => {
+  it('digests overnight on Claude Opus 5.6, with the schema and no fallbacks', async () => {
     stubFetch(batchReply);
     const { createDigestBatch } = await load();
     const id = await createDigestBatch([
@@ -318,7 +318,7 @@ describe('createDigestBatch', () => {
     };
     expect(body.requests[0]?.custom_id).toBe('abc');
     expect(body.requests[0]?.params).toMatchObject({
-      model: 'claude-haiku-5-5',
+      model: 'claude-opus-5-6',
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
     });
     // Batches don't take fallbacks.

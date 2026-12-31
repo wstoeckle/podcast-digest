@@ -1,3 +1,4 @@
+import PrivatePodcast from '../components/PrivatePodcast';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { AccessStatus } from '../types';
@@ -28,7 +29,7 @@ const FIELDS: { name: Field; label: string; hint: React.ReactNode; placeholder: 
     placeholder: 'Only needed to transcribe audio',
     hint: (
       <>
-        Only for episodes with no published transcript (about $0.17 per audio hour). Get one at{' '}
+        Only for episodes with no published transcript (about $0.23 per audio hour). Get one at{' '}
         <a href="https://www.assemblyai.com" target="_blank" rel="noreferrer">
           assemblyai.com
         </a>
@@ -101,6 +102,7 @@ export default function Settings() {
 
       <KeyStatus status={status} checking={checking} onCheck={() => void refresh(true)} />
 
+      {status?.owner && status.ownerCode && <PrivatePodcast />}
       <form className="panel settings" onSubmit={onSave}>
         {FIELDS.map((f) => (
           <div className="setting" key={f.name}>

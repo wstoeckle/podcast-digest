@@ -940,3 +940,33 @@ button {
 .field input {
   min-width: 0;
 }
+
+/* Daily briefing and the research notebook use the same paper as the reader. */
+.brief-links,.choices { display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin:.9rem 0; }
+.brief-links { justify-content:space-between;font-size:.9rem;font-weight:600; }
+.brief-links a { padding:.7rem 0; }
+.story { overflow-wrap:anywhere;scroll-margin-top:5rem; }
+.story h1,.story h2 { font-family:var(--font-read);letter-spacing:-.025em;line-height:1.2; }
+.story h2 { font-size:1.4rem;margin:.65rem 0; }
+.story h2 a { color:var(--ink); }
+.story p,.story li,.story blockquote { line-height:1.55; }
+.story blockquote { border-left:3px solid var(--accent-soft);margin:.6rem 0;padding-left:1rem; }
+.story .muted { font-size:.9rem; }
+.story fieldset { border:0;padding:0;margin:0;min-width:0; }
+.story audio { width:100%; }
+.story label { display:block;margin:.6rem 0; }
+.story input,.story textarea,.story select { font:inherit;color:inherit;width:100%;min-width:0;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-sm);padding:.85rem; }
+.story select { width:auto;max-width:100%; }
+.story .finding { margin:1rem 0;padding-top:1rem;border-top:1px solid var(--hairline); }
+.panel summary { padding:.72rem 0;cursor:pointer;line-height:1.45; }
+.morning { margin-top:1rem; }
+.morning h2 { font-size:clamp(1.6rem,5vw,2.1rem); }
+.morning .btn { width:100%; }
+.choices button { cursor:pointer;color:var(--ink);font:inherit;font-size:.9rem;background:var(--surface-2);border:1px solid transparent;border-radius:var(--radius-sm);padding:.55rem;min-height:44px;flex:1; }
+.choices button[aria-pressed=true] { background:var(--accent-soft);border-color:var(--accent);font-weight:600; }
+.story .btn { white-space:normal;max-width:100%; }
+
+.morning .btn::before { content:'';display:inline-block;border-left:10px solid currentColor;border-top:6px solid transparent;border-bottom:6px solid transparent;margin-right:.6rem; }
+.morning .choices button { padding-inline:.25rem;white-space:nowrap; }
+.morning .btn { background:#a64c26;border-color:#a64c26; }
+.brief-links a { color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--accent); }

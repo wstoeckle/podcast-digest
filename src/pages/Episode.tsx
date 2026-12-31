@@ -110,6 +110,9 @@ export default function Episode() {
             episodeTitle: resolved.ep.title,
             ...(resolved.feedUrl ? { feedUrl: resolved.feedUrl } : {}),
             ...(resolved.artwork ? { artwork: resolved.artwork } : {}),
+            editorial: d.editorial,
+            model: d.model,
+            publishedAt: resolved.ep.publishedAt,
             tldr: d.tldr,
             bullets: d.bullets,
             topics: d.topics,
@@ -149,6 +152,10 @@ export default function Episode() {
     };
   }, [run]);
 
+  useEffect(() => {
+    const at = params.get('at');
+    if (phase === 'ready' && at && /^\d{1,6}$/.test(at)) seek(Number(at));
+  }, [phase, params, seek]);
   const usePasted = useCallback((text: string) => run({ pasted: text }), [run]);
 
   function onQueue() {
@@ -157,6 +164,8 @@ export default function Episode() {
       guid: ctx.ep.guid,
       showTitle: ctx.showTitle,
       episodeTitle: ctx.ep.title,
+      editorial: digest.editorial,
+      model: digest.model,
       tldr: digest.tldr,
       bullets: digest.bullets,
       ...(ctx.feedUrl ? { feedUrl: ctx.feedUrl } : {}),
@@ -240,6 +249,7 @@ export default function Episode() {
             )}
           </div>
           <DigestView
+            guid={ctx.ep.guid}
             digest={digest}
             sourceLabel={sourceLabel(source)}
             onSeek={ctx.ep.audioUrl ? seek : undefined}
@@ -250,6 +260,8 @@ export default function Episode() {
                   showTitle: ctx.showTitle,
                   episodeTitle: ctx.ep.title,
                   ...(ctx.feedUrl ? { feedUrl: ctx.feedUrl } : {}),
+                  editorial: digest.editorial,
+                  model: digest.model,
                   tldr: digest.tldr,
                   bullets: digest.bullets,
                   addedAt: Date.now(),

@@ -45,11 +45,11 @@ describe('assemblyAiRequest', () => {
     vi.unstubAllEnvs();
   });
 
-  it('asks for Universal-2 with speaker labels by default', () => {
+  it('prefers STT 3.7 with Universal-2 fallback with speaker labels by default', () => {
     vi.stubEnv('ASSEMBLYAI_SPEECH_MODEL', '');
     expect(assemblyAiRequest('https://cdn.test/ep.mp3')).toEqual({
       audio_url: 'https://cdn.test/ep.mp3',
-      speech_models: ['universal-2'],
+      speech_models: ['assemblyai-stt-3-7', 'universal-2'],
       speaker_labels: true,
     });
   });

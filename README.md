@@ -56,16 +56,16 @@ All optional (see `.env.example`). Set them in your Vercel project (or
 | Variable                                          | Enables                                             |
 | ------------------------------------------------- | --------------------------------------------------- |
 | `ANTHROPIC_API_KEY`                               | Real digests + Q&A (Claude).                        |
-| `DIGEST_MODEL` (optional)                         | Model override; default `claude-opus-5-5`. Set `claude-haiku-5-5` for much cheaper runs. |
+| `DIGEST_MODEL` (optional)                         | Model override; default `claude-opus-5-6`. Set `claude-haiku-5-5` for much cheaper runs. |
 | `DIGEST_EFFORT` / `ASK_EFFORT` (optional)         | How hard Claude thinks: `low`, `medium`, `high`, `xhigh`, `max`. Defaults `medium` (digest) / `low` (Q&A). Lower is faster and cheaper. |
 | `ASSEMBLYAI_API_KEY`                              | Auto-transcription of episodes without a published transcript. |
-| `ASSEMBLYAI_SPEECH_MODEL` (optional)              | AssemblyAI model; default `universal-2` ($0.15/hr). Set `assemblyai-stt-3-7` for AssemblyAI's newest, most accurate model ($0.21/hr). |
+| `ASSEMBLYAI_SPEECH_MODEL` (optional)              | AssemblyAI model; defaults to `assemblyai-stt-3-7` with `universal-2` language fallback. |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Caching transcripts + digests, **and per-IP rate limiting** on the paid endpoints. Vercel's `KV_REST_API_URL` / `KV_REST_API_TOKEN` work too (Storage → Create Database → Upstash sets those). If the database can't be reached, the app keeps working without it (no cache or limits) and logs `redis_unavailable`. |
 | `RL_LLM_PER_HOUR` / `RL_STT_PER_HOUR` (optional) | Per-IP hourly caps for digest+Q&A / new transcriptions. Defaults 40 / 15. |
 | `RL_LLM_GLOBAL_PER_HOUR` / `RL_STT_GLOBAL_PER_HOUR` (optional) | Whole-deployment hourly ceilings across all callers combined. Defaults 150 / 30. |
 | `OWNER_CODE` (recommended on a shared URL)        | Keeps the keys above for you: only devices that enter this code in Settings spend them. Everyone else brings their own keys (see [Sharing with friends](#sharing-with-friends)). Any long random string. Without it, everyone with the URL uses your keys. |
 | `CRON_SECRET`                                     | Turns on the nightly overnight-digest run (Vercel Cron sends it). Any long random string. |
-| `OVERNIGHT_MODEL` (optional)                      | Model for overnight digests; default `claude-haiku-5-5` (a fraction of a cent each). Digests you open yourself still use `DIGEST_MODEL`. |
+| `OVERNIGHT_MODEL` (optional)                      | Model for overnight digests; default `claude-opus-5-6`. Digests you open yourself still use `DIGEST_MODEL`. |
 | `OVERNIGHT_MAX_EPISODES` / `OVERNIGHT_MAX_TRANSCRIBE` (optional) | Per-night caps: episodes digested, and how many of those may be transcribed from audio. Defaults 8 / 4 (`0` = published transcripts only). |
 
 ### Protecting your keys on a public URL
@@ -131,14 +131,55 @@ Needs Upstash Redis, `ANTHROPIC_API_KEY`, and `CRON_SECRET`. To try it without
 waiting for the night, use **Run** on the cron job in the Vercel dashboard
 (Settings → Cron Jobs).
 
-Cost with the defaults is bounded and small. Overnight digests use
-`OVERNIGHT_MODEL` (Claude Haiku 5.5): about 0.2¢ per hour-long episode at batch
-prices, so 8 a night is about 1–2¢. The larger cost is transcription: up to 4
-AssemblyAI jobs a night, at roughly $0.15–0.25 per audio hour. Set
-`OVERNIGHT_MAX_TRANSCRIBE=0` to digest only episodes that come with a published
-transcript, which makes the whole run cost a few cents a night. Overnight
-digests are what you see when you open those episodes, so they are Haiku
-digests, not Opus.
+Batch processing uses the separate `OVERNIGHT_MODEL` setting. The default is
+Opus 5.6 for both live and batch generation. All callers share a completed
+episode digest at the current prompt version. The v4 schema separates spoken
+scripts from the written digest and verifies claims' evidence against transcript
+text. Existing v3 overnight entries remain playable during the transition.
+A matched excerpt establishes that the words occurred. It cannot guarantee
+that the model interpreted them correctly.
+
+## Walks, research and daily audio
+
+Opening Home, For you or Research with overnight enabled imports the past week's
+summaries into the local archive (up to 100). Home ranks unheard episodes against
+interests, standing questions and liked topics, suppresses skips and near-duplicate
+claims, and fits the chosen script length at the current speed. Play starts a
+separate walk without clearing the manual queue. Reopening a player resumes at
+the saved sentence. Browser speech pauses on navigation and depends on OS support.
+Use Pocket Casts for offline downloads and locked-screen playback.
+
+Search the local archive by claim, quote, show or topic. Mark useful episodes or
+hide them from walks. Compare sends up to 20 matching digests, evidence, interests
+and questions to Claude on the owner's key. Findings link to the source summaries.
+Saving questions locally does not send them to the daily podcast. Use Settings →
+Private morning podcast → Personalize to opt in, change or clear the server copy.
+
+### Private subscription
+
+Configure OWNER_CODE, CRON_SECRET, Claude, AssemblyAI and Redis. Set PODCAST_ORIGIN
+to the stable HTTPS origin if VERCEL_PROJECT_PRODUCTION_URL is unavailable or a
+custom domain is preferred. The RSS and MP3 routes must be reachable by Pocket
+Casts without a Vercel login. Enter your owner code, select overnight shows,
+then enable daily audio in Settings. Copy the RSS URL into Pocket Casts Discover
+search and follow the private show. Anyone with the URL, including the podcast
+client and its servers, can read and download it. Never submit it to a public
+directory. Avoid recording private paths in analytics or logs. Rotate to revoke
+old links, then resubscribe. Disable stops publishing and revokes access, though
+clients may retain copies. Rotation preserves previously generated editions.
+
+Cron discovers episodes at 09:00 UTC, collects finished batches and attempts
+publication at 11:15 and 14:15 UTC. One edition per UTC day at most, covering
+up to eight new picks. Quiet days are skipped. Opus compares prior coverage,
+answers saved questions when supported and synthesizes a short script. The
+AssemblyAI speech API receives only that script. Audio is limited to 4.2 MB
+and kept in chunks in Redis. The feed retains seven days and storage expires
+after eight. Failed uploads stay out of the feed. RSS polling never repeats
+paid work. When an operator explicitly sets PODCAST_FEED_TOKEN for production
+provisioning, the first authenticated feed read can create the first edition.
+This initial credential never overrides a disabled or rotated token in Redis.
+Remove it after setup so a future Redis reset cannot restore it. No third-party
+submission or subscription happens automatically.
 
 ## Deploy
 
@@ -165,9 +206,9 @@ run your own copy:
    AssemblyAI consoles.
 
 Total cost at personal scale is small: Claude per digest (an estimated 5–15¢
-for an hour-long episode on the default Claude Opus 5.5, under a cent with
+for an hour-long episode on the default Claude Opus 5.6, under a cent with
 `DIGEST_MODEL=claude-haiku-5-5`; each call logs its token use), AssemblyAI
-(about $0.17 per audio hour with speaker labels) only for episodes without a
+(about $0.23 per audio hour with speaker labels) only for episodes without a
 published transcript in the feed or on the show's website (or paste one in —
 free). Upstash and Vercel free tiers are plenty.
 

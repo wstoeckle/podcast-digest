@@ -15,18 +15,20 @@ export interface SttProvider {
 
 const AAI_BASE = 'https://api.assemblyai.com/v2/transcript';
 
-/**
- * AssemblyAI's model, from ASSEMBLYAI_SPEECH_MODEL. Default `universal-2`
- * ($0.15/hr + $0.02/hr speaker labels): about 30% cheaper than the account
- * default (`assemblyai-stt-3-7`, $0.21/hr) and plenty for spoken podcasts.
- */
+// Prefer the current prerecorded model, retaining language coverage via Universal-2.
 export function assemblyAiModel(): string {
-  return process.env.ASSEMBLYAI_SPEECH_MODEL?.trim() || 'universal-2';
+  return process.env.ASSEMBLYAI_SPEECH_MODEL?.trim() || 'assemblyai-stt-3-7';
 }
 
 /** The body of a transcription request for an episode's audio. */
 export function assemblyAiRequest(audioUrl: string): Record<string, unknown> {
-  return { audio_url: audioUrl, speech_models: [assemblyAiModel()], speaker_labels: true };
+  return {
+    audio_url: audioUrl,
+    speech_models: process.env.ASSEMBLYAI_SPEECH_MODEL?.trim()
+      ? [assemblyAiModel()]
+      : [assemblyAiModel(), 'universal-2'],
+    speaker_labels: true,
+  };
 }
 
 class AssemblyAI implements SttProvider {

@@ -2,7 +2,11 @@
 // worth of episodes). Each item embeds the digest text itself, so playback is
 // pure on-device TTS: no network, no re-fetching, works offline once queued.
 
+export type Length = 'glance' | 'brief' | 'deep';
 export interface PlaylistItem {
+  length?: Length;
+  editorial?: import('../types').Editorial;
+  model?: string;
   guid: string;
   /** Present when the episode can be reopened (feed + guid). */
   feedUrl?: string;
@@ -69,11 +73,7 @@ export function clearPlaylist(): void {
 }
 
 /** Pure reorder helper: move the item one slot up (-1) or down (+1). */
-export function moveItem<T extends { guid: string }>(
-  items: T[],
-  guid: string,
-  dir: -1 | 1,
-): T[] {
+export function moveItem<T extends { guid: string }>(items: T[], guid: string, dir: -1 | 1): T[] {
   const from = items.findIndex((i) => i.guid === guid);
   const to = from + dir;
   if (from < 0 || to < 0 || to >= items.length) return items;
@@ -91,7 +91,12 @@ export function movePlaylistItem(guid: string, dir: -1 | 1): PlaylistItem[] {
 }
 
 /** The text a digest speaks aloud: TLDR then key points. Shared by the episode player and the queue. */
-export function digestSpeechText(item: Pick<PlaylistItem, 'tldr' | 'bullets'>): string {
+export function digestSpeechText(
+  item: Pick<PlaylistItem, 'tldr' | 'bullets' | 'editorial' | 'length'>,
+): string {
+  const script = item.editorial?.[item.length ?? 'brief'];
+  if (script) return script;
+  if (item.length === 'glance') return item.tldr;
   const points = item.bullets.length ? `Key points. ${item.bullets.join(' ')}` : '';
   return [item.tldr, points].filter(Boolean).join(' ');
 }
@@ -109,5 +114,39 @@ export function estimateListenSec(text: string, rate: number): number {
 
 /** Apply a reviewed plan as one local write. */
 export function replacePlaylist(items: PlaylistItem[]): void {
-  write(items.map(item => ({ ...item, addedAt: Date.now() })));
+  write(items.map((item) => ({ ...item, addedAt: Date.now() })));
+}
+
+export function saveWalk(items: PlaylistItem[]) {
+  try {
+    localStorage.setItem('pd.walk', JSON.stringify(items));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function readWalk(): PlaylistItem[] {
+  try {
+    const rows: unknown = JSON.parse(localStorage.getItem('pd.walk') ?? '[]');
+    return Array.isArray(rows) ? rows.filter(isItem) : [];
+  } catch {
+    return [];
+  }
+}
+export function resumeIndex(items: PlaylistItem[], walk: boolean) {
+  try {
+    const key = localStorage.getItem(walk ? 'pd.walk.current' : 'pd.queue.current');
+    return items.findIndex((d) => JSON.stringify([d.guid, d.length, d.addedAt]) === key);
+  } catch {
+    return -1;
+  }
+}
+export function setCurrentItem(item: PlaylistItem | undefined, walk: boolean) {
+  try {
+    const key = walk ? 'pd.walk.current' : 'pd.queue.current';
+    if (item) localStorage.setItem(key, JSON.stringify([item.guid, item.length, item.addedAt]));
+    else localStorage.removeItem(key);
+  } catch {
+    /* Private browsing */
+  }
 }

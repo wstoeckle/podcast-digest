@@ -173,6 +173,16 @@ export async function overnightStatus(
     store.smembers(KEYS.pending),
     store.get<number>(KEYS.lastRun),
   ]);
+  const fresh = items.filter((i) => opts.now - i.digestedAt < 7 * DAY);
+  // During the v4 transition keep last week's previous summaries available.
+  const hydrated = await Promise.all(
+    fresh.map(async (item) => {
+      const digest =
+        (await store.get<Digest>(digestKey(item.guid))) ??
+        (await store.get<Digest>('d:v3:' + item.guid));
+      return digest ? { ...item, digest } : item;
+    }),
+  );
   const shows: OvernightShow[] = Object.entries(feeds)
     .map(([feedUrl, f]) =>
       f.artwork ? { feedUrl, title: f.title, artwork: f.artwork } : { feedUrl, title: f.title },
@@ -185,7 +195,7 @@ export async function overnightStatus(
     shows,
     pending: pending.length,
     ...(lastRun ? { lastRunAt: lastRun } : {}),
-    items: items.filter((i) => opts.now - i.digestedAt < 7 * DAY),
+    items: hydrated,
   };
 }
 
@@ -428,7 +438,7 @@ async function collectBatches(deps: OvernightDeps, summary: RunSummary): Promise
         continue;
       }
       const transcript = await store.get<string>(transcriptKey(ep.guid));
-      const digest = transcript ? groundDigest(r.digest, transcript) : r.digest;
+      const digest = groundDigest(r.digest, transcript ?? '');
       await store.set(digestKey(ep.guid), digest, { ex: CACHE_TTL_SECONDS });
       const item: OvernightItem = {
         guid: ep.guid,

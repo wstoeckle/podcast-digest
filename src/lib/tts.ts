@@ -63,6 +63,10 @@ export interface SpeakerOptions {
  * index and playback state so the UI can highlight + toggle.
  */
 export class SentenceSpeaker {
+  private generation = 0;
+  get position() {
+    return this.index;
+  }
   private sentences: string[] = [];
   private index = 0;
   private opts: SpeakerOptions = { rate: 1 };
@@ -90,9 +94,11 @@ export class SentenceSpeaker {
 
   start(opts: SpeakerOptions, from = 0): void {
     if (!isTtsSupported() || this.sentences.length === 0) return;
+    this.generation++;
     this.opts = opts;
     this.index = Math.max(0, Math.min(from, this.sentences.length - 1));
     window.speechSynthesis.cancel();
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
     this.setState('playing');
     this.speakCurrent();
   }
@@ -108,7 +114,9 @@ export class SentenceSpeaker {
     u.rate = this.opts.rate;
     const voice = SentenceSpeaker.voices().find((v) => v.voiceURI === this.opts.voiceURI);
     if (voice) u.voice = voice;
+    const generation = this.generation;
     u.onend = () => {
+      if (this.generation !== generation) return;
       if (this._state !== 'playing') return;
       this.index += 1;
       if (this.index < this.sentences.length) this.speakCurrent();
@@ -119,6 +127,7 @@ export class SentenceSpeaker {
       }
     };
     u.onerror = () => {
+      if (this.generation !== generation) return;
       // 'interrupted'/'canceled' fire on stop; ignore unless we're still playing.
       if (this._state === 'playing') this.setState('idle');
     };
@@ -138,6 +147,7 @@ export class SentenceSpeaker {
   }
 
   stop(): void {
+    this.generation++;
     if (isTtsSupported()) window.speechSynthesis.cancel();
     if (this._state !== 'idle') this.setState('idle');
   }
@@ -145,5 +155,16 @@ export class SentenceSpeaker {
   private setState(s: SpeakerState): void {
     this._state = s;
     this.onState(s);
+  }
+}
+
+export function bookmark(key: string, position?: number): number {
+  try {
+    const name = 'pd.position.' + key;
+    if (position === -1) localStorage.removeItem(name);
+    else if (position !== undefined) localStorage.setItem(name, String(position));
+    return Number(localStorage.getItem(name)) || 0;
+  } catch {
+    return 0;
   }
 }

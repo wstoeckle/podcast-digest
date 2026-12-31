@@ -14,7 +14,9 @@ import {
 
 describe('DIGEST_SCHEMA', () => {
   it('requires every digest field and forbids extras', () => {
-    expect(DIGEST_SCHEMA.required).toEqual(['tldr', 'bullets', 'topics', 'outline', 'quotes']);
+    expect([...DIGEST_SCHEMA.required].sort()).toEqual(
+      Object.keys(DIGEST_SCHEMA.properties).sort(),
+    );
     expect(DIGEST_SCHEMA.additionalProperties).toBe(false);
     expect(DIGEST_SCHEMA.properties.bullets.items.type).toBe('string');
   });

@@ -1,4 +1,7 @@
-import { useRef, useState } from 'react';
+import { isOvernightOn } from '../lib/overnight';
+import { importMorning } from '../lib/walk';
+import { getOvernight } from '../net/api';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { recommendDigests } from '../net/api';
 import {
@@ -18,6 +21,18 @@ import { formatDuration } from '../lib/format';
 export default function ForYou() {
   const nav = useNavigate();
   const [items, setItems] = useState(readDigests);
+  useEffect(() => {
+    let live = true;
+    if (isOvernightOn())
+      void getOvernight()
+        .then((s) => {
+          if (live) setItems(importMorning(s.items));
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
   const [interests, setInterests] = useState(readInterests);
   const [minutes, setMinutes] = useState(20);
   const [rate, setRate] = useState(readRate);
@@ -25,7 +40,9 @@ export default function ForYou() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const revision = useRef(0);
-  const candidates = items.filter((d) => !d.heardAt).slice(0, 20);
+  const candidates = items
+    .filter((d) => !d.heardAt && d.feedback !== -1 && d.editorial?.verdict !== 'skip')
+    .slice(0, 20);
   const history = items
     .filter((d) => d.heardAt)
     .sort((a, b) => (b.heardAt ?? 0) - (a.heardAt ?? 0))

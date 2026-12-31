@@ -52,7 +52,7 @@ Both themes ship; the app follows `prefers-color-scheme` and a manual toggle.
 - Respect `prefers-reduced-motion` (the Listen player highlights sentences;
   disable the scroll-follow when reduced motion is set).
 - **No accounts, no gates.** The library is personal and lives in `localStorage`.
-  The one exception is opt-in: overnight digests share the shows you *pick*
+  Exceptions are opt-in. Podcast preferences can be saved for daily narration, and overnight digests share the shows you *pick*
   for them with the server (it has to know what to check). Following a show
   never shares it. Off by default. Your own API keys and the owner code
   (Settings) live in `localStorage` too and ride along with each request; see
@@ -200,7 +200,7 @@ Add real keys to light up real episodes.
 
 ### Claude usage (`api/_lib/anthropic.ts`)
 - Official `@anthropic-ai/sdk` (1.x, API version `2026-10-21`). Model from
-  `DIGEST_MODEL` env, default `claude-opus-5-5`. Model rules (which models take
+  `DIGEST_MODEL` env, default `claude-opus-5-6`. Model rules (which models take
   `effort` and `fallbacks`) live in `api/_lib/claudeConfig.ts`, unit-tested.
 - **Thinking is always on** for current models; `output_config.effort` is the
   cost/latency dial (digest `medium`, Q&A `low`; `DIGEST_EFFORT` / `ASK_EFFORT`
@@ -219,7 +219,7 @@ Add real keys to light up real episodes.
   with `citations_delta` passages. Citations and structured outputs can't be
   combined, so never add `output_config.format` to the ask request.
 - Overnight digests use the **Message Batches API** (half price) on
-  `OVERNIGHT_MODEL` (default `claude-haiku-5-5`), separate from the live
+  `OVERNIGHT_MODEL` (default `claude-opus-5-6`), separate from the live
   `DIGEST_MODEL`. Batches don't take `fallbacks`; a declined overnight digest is
   just made live later.
 - The **transcript is prompt-cached** (`cache_control`) so repeat Q&A over the

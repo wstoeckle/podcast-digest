@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { importMorning, verdicts } from '../lib/walk';
 import { useNavigate } from 'react-router-dom';
 import type { OvernightShow, OvernightStatus } from '../types';
 import type { FollowedShow } from '../lib/following';
@@ -17,7 +18,13 @@ import OvernightShowPicker from './OvernightShowPicker';
  * Overnight digests: new episodes of the shows you pick, digested while you
  * sleep. Off by default; only the picked shows are shared with the server.
  */
-export default function OvernightPanel({ following }: { following: FollowedShow[] }) {
+export default function OvernightPanel({
+  following,
+  onImport,
+}: {
+  following: FollowedShow[];
+  onImport: () => void;
+}) {
   const nav = useNavigate();
   const [on, setOn] = useState(isOvernightOn);
   const [status, setStatus] = useState<OvernightStatus | null>(null);
@@ -31,12 +38,18 @@ export default function OvernightPanel({ following }: { following: FollowedShow[
     if (!on) return;
     let live = true;
     getOvernight()
-      .then((s) => live && setStatus(s))
+      .then((s) => {
+        if (live) {
+          setStatus(s);
+          importMorning(s.items);
+          onImport();
+        }
+      })
       .catch((err: Error) => live && setError(err.message));
     return () => {
       live = false;
     };
-  }, [on]);
+  }, [on, onImport]);
 
   function turnOn() {
     setOvernightOn(true);
@@ -145,7 +158,12 @@ export default function OvernightPanel({ following }: { following: FollowedShow[
                   <span>{item.showTitle}</span>
                   {item.publishedAt && <span>· {formatDate(item.publishedAt)}</span>}
                 </span>
-                <span className="snippet">{item.tldr}</span>
+                <span className="snippet">
+                  {item.digest?.editorial && (
+                    <strong>{verdicts[item.digest.editorial.verdict]} · </strong>
+                  )}
+                  {item.digest?.editorial?.highlight || item.tldr}
+                </span>
               </span>
             </button>
           ))}

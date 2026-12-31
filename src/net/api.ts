@@ -184,3 +184,21 @@ export function syncOvernight(body: OvernightSync): Promise<OvernightStatus> {
 export function getAccess(check = false): Promise<AccessStatus> {
   return getJson(`/api/access${check ? '?check=1' : ''}`);
 }
+
+export function getPodcast(): Promise<import('../types').FeedSettings> {
+  return getJson('/api/briefing');
+}
+export function changePodcast(
+  action: 'enable' | 'rotate' | 'publish' | 'disable' | 'profile',
+  focus?: string,
+  questions?: string,
+): Promise<import('../types').FeedSettings> {
+  return postJson('/api/briefing', { action, focus, questions });
+}
+export function compareSources(
+  sources: import('../types').ResearchSource[],
+  focus: string,
+  questions: string,
+): Promise<import('../types').Briefing> {
+  return postJson('/api/briefing', { action: 'compare', sources, focus, questions });
+}

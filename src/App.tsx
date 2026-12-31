@@ -1,3 +1,4 @@
+import Archive from './pages/Archive';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import TopBar from './components/TopBar';
 import InstallPrompt from './pwa/InstallPrompt';
@@ -14,11 +15,13 @@ export default function App() {
       <TopBar />
       <main className="container">
         <Routes>
+          <Route path="/archive" element={<Archive />} />
           <Route path="/" element={<Home />} />
           <Route path="/show" element={<Show />} />
           <Route path="/episode" element={<Episode />} />
           <Route path="/for-you" element={<ForYou />} />
-          <Route path="/playlist" element={<Playlist />} />
+          <Route path="/playlist" element={<Playlist key="queue" />} />
+          <Route path="/walk" element={<Playlist key="walk" />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
